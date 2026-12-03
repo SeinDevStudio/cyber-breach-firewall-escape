@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Cyber Breach: Firewall Escape</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="gameCanvas" aria-label="Cyber Breach 3D Viewport"></canvas>
+
+      <!-- Tactical Corner HUD (hidden on title screen) -->
+      <header id="hud" class="hud hidden" aria-live="polite">
+        <div class="hud-corner hud-tl">
+          <div class="hud-kicker" id="hudSectorLabel">SECTOR 01</div>
+          <div class="hud-title" id="hudSectorName">Perimeter</div>
+          <div class="hud-sub" id="hudNodesStatus">0 / 1 DATA NODES</div>
+        </div>
+
+        <div class="hud-corner hud-tr">
+          <div class="hud-timer-row">
+            <span class="hud-kicker">ELAPSED</span>
+            <span class="hud-mono" id="hudTimer">00:00.0</span>
+          </div>
+          <div id="hudCountdownRow" class="hud-timer-row hidden">
+            <span class="hud-kicker text-crimson">CORE LOCK</span>
+            <span class="hud-mono text-crimson" id="hudCountdown">45.0s</span>
+          </div>
+          <div class="hud-actions">
+            <button id="btnMute" class="hud-btn" type="button">AUDIO: ON</button>
+            <button id="btnPause" class="hud-btn" type="button">PAUSE</button>
+          </div>
+        </div>
+
+        <div class="hud-corner hud-bl">
+          <div class="hud-kicker">DASH CHARGE</div>
+          <div class="dash-track">
+            <div class="dash-fill" id="dashFill"></div>
+          </div>
+        </div>
+
+        <div class="hud-prompt hidden" id="hudPrompt">
+          <span class="hud-mono" id="hudPromptText">BREACHING NODE...</span>
+          <div class="breach-track">
+            <div class="breach-fill" id="breachFill"></div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Touch Controls (Mobile / Touch Devices) -->
+      <div id="touchControls" class="touch-controls hidden">
+        <div class="dpad" id="touchDpad" aria-label="Movement Pad">
+          <button type="button" class="dpad-btn dpad-up" data-dir="up">▲</button>
+          <button type="button" class="dpad-btn dpad-left" data-dir="left">◀</button>
+          <button type="button" class="dpad-btn dpad-right" data-dir="right">▶</button>
+          <button type="button" class="dpad-btn dpad-down" data-dir="down">▼</button>
+        </div>
+        <button type="button" class="dash-touch-btn" id="btnTouchDash">DASH</button>
+      </div>
+
+      <!-- Title Overlay over live 3D camera -->
+      <section id="overlayTitle" class="overlay overlay-title">
+        <div class="title-panel">
+          <div class="eyebrow">SEINDEVSTUDIO · STEALTH INFILTRATION PROTOCOL</div>
+          <h1 class="hero-title">CYBER BREACH</h1>
+          <p class="hero-sub">
+            Infiltrate 5 fortified server sectors, breach every data node, evade firewall lasers and IDS patrol drones, and extract before the core locks down.
+          </p>
+          <div class="controls-legend">
+            <span><strong>WASD / Arrows</strong> Move</span>
+            <span><strong>Drag / Q E</strong> Rotate Camera</span>
+            <span><strong>Shift</strong> Phase Dash</span>
+            <span><strong>Approach Node</strong> Auto-Breach</span>
+          </div>
+          <div class="title-footer">
+            <button id="btnStart" class="primary-btn" type="button">
+              INITIATE BREACH
+            </button>
+            <div class="best-time" id="titleBestTime">BEST RUN: --:--.-</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sector Clear Transition -->
+      <section id="overlaySectorClear" class="overlay hidden">
+        <div class="modal-card">
+          <div class="eyebrow text-emerald">EXTRACTION CONFIRMED</div>
+          <h2 class="modal-title" id="clearTitle">SECTOR 01 CLEARED</h2>
+          <p class="modal-desc" id="clearDesc">Advancing to next security perimeter...</p>
+          <button id="btnNextSector" class="primary-btn" type="button">
+            NEXT SECTOR
+          </button>
+        </div>
+      </section>
+
+      <!-- Caught / Timeout Overlay -->
+      <section id="overlayCaught" class="overlay hidden">
+        <div class="modal-card">
+          <div class="eyebrow text-crimson">INTRUSION DETECTED</div>
+          <h2 class="modal-title" id="caughtTitle">CONNECTION SEVERED</h2>
+          <p class="modal-desc" id="caughtDesc">Firewall sweep terminated your signal.</p>
+          <div class="modal-actions">
+            <button id="btnRetrySector" class="primary-btn" type="button">
+              RETRY SECTOR
+            </button>
+            <button id="btnBackTitle" class="secondary-btn" type="button">
+              MAIN MENU
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pause Overlay -->
+      <section id="overlayPause" class="overlay hidden">
+        <div class="modal-card">
+          <div class="eyebrow">SIGNAL SUSPENDED</div>
+          <h2 class="modal-title">PAUSED</h2>
+          <div class="modal-actions">
+            <button id="btnResume" class="primary-btn" type="button">
+              RESUME
+            </button>
+            <button id="btnRestartAll" class="secondary-btn" type="button">
+              RESTART RUN
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Victory Overlay -->
+      <section id="overlayVictory" class="overlay hidden">
+        <div class="modal-card">
+          <div class="eyebrow text-emerald">CORE VAULT COMPROMISED</div>
+          <h2 class="modal-title">BREACH COMPLETE</h2>
+          <p class="modal-desc" id="victorySummary">All 5 sectors cleared.</p>
+          <div class="victory-stats">
+            <div>
+              <span class="hud-kicker">FINAL TIME</span>
+              <span class="hud-mono stat-val" id="victoryTime">00:00.0</span>
+            </div>
+            <div>
+              <span class="hud-kicker">BEST TIME</span>
+              <span class="hud-mono stat-val text-emerald" id="victoryBest">00:00.0</span>
+            </div>
+          </div>
+          <div class="modal-actions">
+            <button id="btnPlayAgain" class="primary-btn" type="button">
+              RUN AGAIN
+            </button>
+          </div>
+        </div>
+      </section>
+      <!-- Mobile Portrait Rotate Prompt -->
+      <div id="rotatePrompt" class="rotate-prompt">
+        <div class="modal-card">
+          <div class="eyebrow">LANDSCAPE MODE</div>
+          <h2 class="modal-title">ROTATE DEVICE</h2>
+          <p class="modal-desc">
+            Putar ponsel Anda ke posisi mendatar (landscape) untuk kontrol penuh dan jarak pandang optimal.
+          </p>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
