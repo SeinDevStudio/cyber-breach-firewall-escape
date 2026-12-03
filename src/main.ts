@@ -58,6 +58,7 @@ const victoryTime = document.getElementById("victoryTime")!;
 const victoryBest = document.getElementById("victoryBest")!;
 
 const btnMute = document.getElementById("btnMute")!;
+const btnFullscreen = document.getElementById("btnFullscreen")!;
 const isTouchDevice = "ontouchstart" in window || navigator.maxTouchPoints > 0;
 
 let lastMode: GameMode | null = null;
@@ -134,6 +135,26 @@ btnMute.addEventListener("click", () => {
   const muted = engine.toggleMute();
   btnMute.textContent = muted ? "AUDIO: OFF" : "AUDIO: ON";
 });
+
+function syncFullscreenLabel() {
+  const isFs = Boolean(document.fullscreenElement);
+  btnFullscreen.textContent = isFs ? "EXIT FULL" : "FULL";
+}
+
+btnFullscreen.addEventListener("click", async () => {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+    } else {
+      await document.exitFullscreen();
+    }
+  } catch {
+    // ignore if fullscreen is blocked by browser
+  }
+  syncFullscreenLabel();
+});
+
+document.addEventListener("fullscreenchange", syncFullscreenLabel);
 
 // Touch D-Pad controls
 const activeDirs = new Set<string>();

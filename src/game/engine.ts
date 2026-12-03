@@ -84,7 +84,9 @@ export class CyberBreachEngine {
   private isHacking = false;
   private camYaw = Math.PI;
   private isDraggingCam = false;
+  private activeCamPointerId: number | null = null;
   private lastPointerX = 0;
+  private manualCamCooldown = 0;
   private gateMesh!: THREE.Mesh;
   private gateMat!: THREE.MeshStandardMaterial;
 
@@ -220,11 +222,15 @@ export class CyberBreachEngine {
   }
 
   private bindEvents() {
-    window.addEventListener("resize", () => {
-      this.camera.aspect = window.innerWidth / window.innerHeight;
+    const handleResize = () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      this.camera.aspect = w / h;
       this.camera.updateProjectionMatrix();
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
-    });
+      this.renderer.setSize(w, h);
+    };
+    window.addEventListener("resize", handleResize);
+    document.addEventListener("fullscreenchange", handleResize);
 
     const TRACKED_KEYS = new Set([
       "KeyW", "KeyA", "KeyS", "KeyD",
@@ -253,6 +259,7 @@ export class CyberBreachEngine {
       this.keys.clear();
       this.touchMove = { x: 0, z: 0 };
       this.isDraggingCam = false;
+      this.activeCamPointerId = null;
     };
     window.addEventListener("blur", clearInputs);
     document.addEventListener("visibilitychange", () => {
@@ -263,17 +270,30 @@ export class CyberBreachEngine {
     dom.addEventListener("pointerdown", (e) => {
       if (this.mode !== "playing") return;
       this.isDraggingCam = true;
+      this.activeCamPointerId = e.pointerId;
       this.lastPointerX = e.clientX;
+      this.manualCamCooldown = 2.5;
+      try {
+        dom.setPointerCapture(e.pointerId);
+      } catch {
+        // ignore if pointer capture is unsupported
+      }
     });
     window.addEventListener("pointermove", (e) => {
       if (!this.isDraggingCam || this.mode !== "playing") return;
+      if (this.activeCamPointerId !== null && e.pointerId !== this.activeCamPointerId) return;
       const dx = e.clientX - this.lastPointerX;
       this.lastPointerX = e.clientX;
-      this.camYaw -= dx * 0.0065;
+      this.camYaw -= dx * 0.0075;
+      this.manualCamCooldown = 2.5;
     });
-    window.addEventListener("pointerup", () => {
+    const endCamDrag = (e: PointerEvent) => {
+      if (this.activeCamPointerId !== null && e.pointerId !== this.activeCamPointerId) return;
       this.isDraggingCam = false;
-    });
+      this.activeCamPointerId = null;
+    };
+    window.addEventListener("pointerup", endCamDrag);
+    window.addEventListener("pointercancel", endCamDrag);
   }
 
   setTouchVector(x: number, z: number) {
@@ -614,17 +634,24 @@ export class CyberBreachEngine {
       }
 
       const rotatingManual = this.keys.has("KeyQ") || this.keys.has("KeyE") || this.isDraggingCam;
-      if (this.keys.has("KeyQ")) this.camYaw += dt * 2.1;
-      if (this.keys.has("KeyE")) this.camYaw -= dt * 2.1;
+      if (this.keys.has("KeyQ")) {
+        this.camYaw += dt * 2.1;
+        this.manualCamCooldown = 2.5;
+      }
+      if (this.keys.has("KeyE")) {
+        this.camYaw -= dt * 2.1;
+        this.manualCamCooldown = 2.5;
+      }
+      this.manualCamCooldown = Math.max(0, this.manualCamCooldown - dt);
 
       this.updatePlayer(dt);
 
-      // Gently align camera behind character's facing direction while moving
-      if (this.isMoving && !rotatingManual) {
+      // Gently align camera behind character's facing direction only after manual camera cooldown
+      if (this.isMoving && !rotatingManual && this.manualCamCooldown <= 0) {
         let yawDiff = this.playerFacing - this.camYaw;
         while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
         while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-        this.camYaw += yawDiff * Math.min(1, dt * 1.8);
+        this.camYaw += yawDiff * Math.min(1, dt * 1.4);
       }
 
       this.updateDrones(dt);
